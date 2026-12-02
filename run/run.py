@@ -3,6 +3,7 @@ import os
 import random
 import time
 from dataclasses import dataclass
+from inspect import signature
 from typing import Optional, Union, List, Dict, Tuple
 
 import numpy as np
@@ -322,11 +323,14 @@ class Framework:
             train_dataset = HFDataset(_convert(train_samples))
             eval_dataset = HFDataset(_convert(eval_samples))
 
-        if self.args.only_train_option and not self.args.non_diff:
+        use_option_loss = self.args.only_train_option and not self.args.non_diff
+        if use_option_loss:
             self.model.original_forward = self.model.forward
             self.model.forward = forward_wrap_with_option_len.__get__(self.model, type(self.model))
 
-        if self.args.non_diff:
+        if self.args.train_as_classification:
+            collator = DataCollatorWithPaddingAndNesting
+        elif self.args.non_diff:
             collator = NondiffCollator
         else:
             collator = DataCollatorForTokenClassification
@@ -365,7 +369,9 @@ class Framework:
 
                     start_time = time.time()
 
-                    eval_loop = self_trainer.prediction_loop if self_trainer.args.use_legacy_prediction_loop else self_trainer.evaluation_loop
+                    eval_loop = self_trainer.evaluation_loop
+                    if getattr(self_trainer.args, "use_legacy_prediction_loop", False):
+                        eval_loop = self_trainer.prediction_loop
                     output = eval_loop(eval_dataloader, description="Evaluation",
                                        # No point gathering the predictions if there are no metrics, otherwise we defer to
                                        # self_trainer.args.prediction_loss_only
@@ -399,10 +405,20 @@ class Framework:
         self.args.metric_for_best_model = 'eval_' + getattr(self.task, "metric_name", "accuracy")
         self.args.greater_is_better = True
 
-        trainer = MyTrainer(model=self.model, args=self.args, train_dataset=train_dataset, eval_dataset=eval_dataset,
-                            tokenizer=self.tokenizer, data_collator=DataCollatorWithPaddingAndNesting(self.tokenizer,
-                                                                                                      pad_to_multiple_of=8) if self.args.train_as_classification else collator(
-                self.tokenizer, pad_to_multiple_of=8), )
+        tokenizer_arg = (
+            "processing_class" if "processing_class" in signature(Trainer.__init__).parameters else "tokenizer"
+        )
+        trainer = MyTrainer(
+            model=self.model,
+            args=self.args,
+            train_dataset=train_dataset,
+            eval_dataset=eval_dataset,
+            data_collator=collator(self.tokenizer, pad_to_multiple_of=8),
+            **{tokenizer_arg: self.tokenizer},
+        )
+        if use_option_loss:
+            # The custom loss averages each microbatch without using Trainer's item count.
+            trainer.model_accepts_loss_kwargs = False
         trainer.add_callback(ModelInfoCallback())
 
         if self.args.save_on_interrupt:
@@ -430,7 +446,7 @@ class Framework:
         self.model = trainer.model
 
         # Reset the forward function for evaluation
-        if self.args.only_train_option and not self.args.non_diff:
+        if use_option_loss:
             if type(self.model) == FSDP:
                 logger.info("This is an FSDP model now. Be careful when assigning back the original forward function")
                 self.model._fsdp_wrapped_module.forward = self.model._fsdp_wrapped_module.original_forward
