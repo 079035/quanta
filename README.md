@@ -34,11 +34,21 @@ pip install -e .
  ```bash
 pip install wandb datasets accelerate sentencepiece opt_einsum
  ```
+
+The default [Llama 2 7B model](https://huggingface.co/meta-llama/Llama-2-7b-hf) requires Hugging Face access. Request access on the model page. After approval, create a [read token](https://huggingface.co/settings/tokens) for the same account. Log in and check access from the training host with your virtual environment active.
+
+ ```bash
+hf auth login
+hf download meta-llama/Llama-2-7b-hf config.json
+ ```
+
+With the older Hub CLI, use `huggingface-cli login` and `huggingface-cli download meta-llama/Llama-2-7b-hf config.json`.
+
  ```bash
 cd ../run/
  ```
  ```bash
-sh run.sh
+bash run.sh
  ```
 ##### Note:
 `numpy` may need to be downgraded to `1.26.4`
