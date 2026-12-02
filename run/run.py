@@ -13,8 +13,8 @@ import wandb
 from torch.distributed.fsdp.fully_sharded_data_parallel import FullyShardedDataParallel as FSDP
 from torch.utils.data import Dataset
 from tqdm import tqdm
-from transformers import TrainerCallback, Trainer, AutoConfig, AutoTokenizer, AutoModelForCausalLM, HfArgumentParser, \
-    TrainingArguments, DataCollatorForTokenClassification, TrainerState, TrainerControl
+from transformers import TrainerCallback, Trainer, AutoConfig, AutoTokenizer, AutoModelForCausalLM, BitsAndBytesConfig, \
+    HfArgumentParser, TrainingArguments, DataCollatorForTokenClassification, TrainerState, TrainerControl
 from transformers.trainer_utils import speed_metrics
 
 from utils.metrics import calculate_metric
@@ -127,8 +127,12 @@ class Framework:
                 torch_dtype = torch.float16
             elif self.args.load_bfloat16:
                 torch_dtype = torch.bfloat16
+
+            model_kwargs = {}
+            if self.args.load_int8:
+                model_kwargs["quantization_config"] = BitsAndBytesConfig(load_in_8bit=True)
             model = AutoModelForCausalLM.from_pretrained(self.args.model_name, config=config, device_map='auto',
-                                                         torch_dtype=torch_dtype, load_in_8bit=self.args.load_int8, )
+                                                         torch_dtype=torch_dtype, **model_kwargs)
             model.eval()
 
         # Load tokenizer

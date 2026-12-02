@@ -9,7 +9,8 @@ import torch.nn.functional as F
 import transformers
 import wandb
 from tqdm import tqdm
-from transformers import AutoConfig, AutoTokenizer, AutoModelForCausalLM, HfArgumentParser, TrainingArguments
+from transformers import AutoConfig, AutoTokenizer, AutoModelForCausalLM, BitsAndBytesConfig, HfArgumentParser, \
+    TrainingArguments
 
 from utils.metrics import calculate_metric
 from utils.tasks import get_task
@@ -121,8 +122,12 @@ class Framework:
                 torch_dtype = torch.float16
             elif self.args.load_bfloat16:
                 torch_dtype = torch.bfloat16
+
+            model_kwargs = {}
+            if self.args.load_int8:
+                model_kwargs["quantization_config"] = BitsAndBytesConfig(load_in_8bit=True)
             model = AutoModelForCausalLM.from_pretrained(self.args.model_name, config=config, device_map='auto',
-                                                         torch_dtype=torch_dtype, load_in_8bit=self.args.load_int8, )
+                                                         torch_dtype=torch_dtype, **model_kwargs)
             model.eval()
 
         # Load tokenizer
