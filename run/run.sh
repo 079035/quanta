@@ -50,10 +50,10 @@ python run.py \
     --num_train_epochs $EPOCH \
     --per_device_train_batch_size $BS \
     --load_best_model_at_end \
-    --evaluation_strategy steps \
-    --eval_step 500 \
+    --eval_strategy steps \
+    --eval_steps 500 \
     --save_strategy steps \
-    --save_step 500 \
+    --save_steps 500 \
     --save_total_limit 1 \
     --train_as_classification \
     --target_modules 'q_proj' 'v_proj' \

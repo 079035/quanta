@@ -41,10 +41,10 @@ python eval.py \
     --num_train_epochs 0 \
     --per_device_train_batch_size $BS \
     --load_best_model_at_end \
-    --evaluation_strategy steps \
-    --eval_step $(expr $SAVE_INTERVAL / $BS / $GA) \
+    --eval_strategy steps \
+    --eval_steps $(expr $SAVE_INTERVAL / $BS / $GA) \
     --save_strategy steps \
-    --save_step $(expr $SAVE_INTERVAL / $BS / $GA) \
+    --save_steps $(expr $SAVE_INTERVAL / $BS / $GA) \
     --save_total_limit 2 \
     --train_as_classification \
     --target_modules "q_proj" "v_proj" \
