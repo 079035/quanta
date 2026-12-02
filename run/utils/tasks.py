@@ -148,7 +148,7 @@ class DROPDataset(Dataset):
         self.load_dataset()
 
     def load_dataset(self):
-        dataset = load_dataset("drop")
+        dataset = load_dataset("ucinlp/drop")
         train_examples = dataset["train"]
         valid_examples = dataset["validation"]
 
